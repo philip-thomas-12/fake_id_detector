@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GateGuard AI — Rapid Fake ID Card Detector</title>
+  <style>
+    :root {
+      --bg: #0b101b;
+      --surface: #121a2b;
+      --surface-2: #192338;
+      --border: #25334d;
+      --text: #e7eefb;
+      --muted: #8fa3c4;
+      --accent: #3b82f6;
+      --genuine: #10b981;
+      --genuine-bg: rgba(16, 185, 129, 0.14);
+      --suspicious: #f59e0b;
+      --suspicious-bg: rgba(245, 158, 11, 0.14);
+      --fake: #ef4444;
+      --fake-bg: rgba(239, 68, 68, 0.14);
+      --info: #38bdf8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #16223b 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 16, 27, 0.88);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .header-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 18px;
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.35);
+    }
+    .brand h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand p { font-size: 12px; color: var(--muted); }
+
+    .gate-stats {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .stat-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .dot.g { background: var(--genuine); }
+    .dot.s { background: var(--suspicious); }
+    .dot.f { background: var(--fake); }
+
+    main {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 22px 24px 48px;
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+    @media (max-width: 1020px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+    .card + .card { margin-top: 18px; }
+    .section-title {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    select, button {
+      font-family: inherit;
+    }
+    .template-select {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 14px;
+      margin-bottom: 14px;
+      outline: none;
+    }
+    .template-select:focus { border-color: var(--accent); }
+
+    .dropzone {
+      border: 2px dashed #34486b;
+      background: rgba(25, 35, 56, 0.55);
+      border-radius: 12px;
+      padding: 28px 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.1);
+    }
+    .dropzone strong { display: block; font-size: 15px; margin-bottom: 4px; }
+    .dropzone span { font-size: 12.5px; color: var(--muted); }
+
+    .action-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .btn {
+      flex: 1;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .btn:hover { border-color: var(--accent); background: #21304d; }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover { background: #2563eb; }
+
+    .webcam-box {
+      margin-top: 12px;
+      display: none;
+      background: #070b13;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+    .webcam-box.active { display: block; }
+    .webcam-box video { width: 100%; border-radius: 8px; max-height: 230px; object-fit: cover; }
+
+    .samples-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 9px;
+    }
+    .sample-item {
+      display: grid;
+      grid-template-columns: 84px 1fr;
+      gap: 11px;
+      align-items: center;
+      padding: 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      cursor: pointer;
+      transition: 0.15s ease;
+      text-align: left;
+    }
+    .sample-item:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+    .sample-item img {
+      width: 84px;
+      height: 53px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid #2e3e5c;
+    }
+    .sample-name { font-size: 13px; font-weight: 600; color: var(--text); }
+    .sample-desc { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .badge.GENUINE { background: var(--genuine-bg); color: var(--genuine); border: 1px solid rgba(16,185,129,0.4); }
+    .badge.SUSPICIOUS { background: var(--suspicious-bg); color: var(--suspicious); border: 1px solid rgba(245,158,11,0.4); }
+    .badge.FAKE { background: var(--fake-bg); color: var(--fake); border: 1px solid rgba(239,68,68,0.4); }
+
+    /* Results panel */
+    .empty-state {
+      text-align: center;
+      padding: 72px 24px;
+      color: var(--muted);
+    }
+    .empty-state h2 { color: var(--text); font-size: 20px; margin-bottom: 8px; }
+
+    .loading-overlay {
+      display: none;
+      text-align: center;
+      padding: 64px 20px;
+    }
+    .loading-overlay.active { display: block; }
+    .spinner {
+      width: 42px;
+      height: 42px;
+      border: 4px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 14px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .verdict-banner {
+      border-radius: 12px;
+      padding: 18px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+      border: 1px solid transparent;
+    }
+    .verdict-banner.GENUINE { background: var(--genuine-bg); border-color: rgba(16, 185, 129, 0.45); }
+    .verdict-banner.SUSPICIOUS { background: var(--suspicious-bg); border-color: rgba(245, 158, 11, 0.45); }
+    .verdict-banner.FAKE { background: var(--fake-bg); border-color: rgba(239, 68, 68, 0.45); }
+
+    .verdict-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .verdict-word {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      line-height: 1.1;
+    }
+    .GENUINE .verdict-word { color: var(--genuine); }
+    .SUSPICIOUS .verdict-word { color: var(--suspicious); }
+    .FAKE .verdict-word { color: var(--fake); }
+
+    .verdict-meta {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+    }
+    .kpi { text-align: right; }
+    .kpi-val { font-size: 22px; font-weight: 800; }
+    .kpi-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+
+    .risk-bar-wrap {
+      margin-bottom: 18px;
+    }
+    .risk-bar-track {
+      height: 10px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .risk-bar-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.4s ease;
+    }
+    .risk-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 5px;
+    }
+
+    /* Reasons list */
+    .reasons-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 20px;
+    }
+    .reason-item {
+      border-radius: 10px;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .reason-item.critical { border-left: 4px solid var(--fake); background: rgba(239, 68, 68, 0.08); }
+    .reason-item.warning { border-left: 4px solid var(--suspicious); background: rgba(245, 158, 11, 0.08); }
+    .reason-item.pass { border-left: 4px solid var(--genuine); }
+    .reason-item.info { border-left: 4px solid var(--info); }
+
+    .sev-tag {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 3px 7px;
+      border-radius: 6px;
+      min-width: 68px;
+      text-align: center;
+      margin-top: 2px;
+    }
+    .sev-tag.critical { background: rgba(239,68,68,0.22); color: #fca5a5; }
+    .sev-tag.warning { background: rgba(245,158,11,0.22); color: #fcd34d; }
+    .sev-tag.pass { background: rgba(16,185,129,0.2); color: #6ee7b7; }
+    .sev-tag.info { background: rgba(56,189,248,0.2); color: #7dd3fc; }
+
+    .reason-title { font-size: 14px; font-weight: 700; }
+    .reason-cat { font-size: 11px; color: var(--muted); font-weight: 600; margin-left: 6px; }
+    .reason-detail { font-size: 13px; color: #c7d5ec; margin-top: 2px; }
+
+    /* Evidence Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--surface-2);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .evidence-img {
+      width: 100%;
+      max-height: 440px;
+      object-fit: contain;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #080c15;
+    }
+    .evidence-caption {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .data-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 720px) { .data-grid { grid-template-columns: 1fr; } }
+    .code-box {
+      background: #0a0f1a;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 280px;
+      overflow: auto;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .metric-chip {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+    .metric-chip .m-k { font-size: 11px; color: var(--muted); }
+    .metric-chip .m-v { font-size: 16px; font-weight: 700; margin-top: 2px; }
+
+    .history-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .history-pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .history-pill:hover { border-color: var(--accent); }
+
+    .action-strip {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-radius: 11px;
+      padding: 13px 16px;
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .action-strip.GENUINE { border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.09); }
+    .action-strip.SUSPICIOUS { border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.09); }
+    .action-strip.FAKE { border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.09); }
+    .action-icon {
+      width: 34px;
+      height: 34px;
+      flex: 0 0 34px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 17px;
+      font-weight: 800;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .action-strip.GENUINE .action-icon { color: var(--genuine); }
+    .action-strip.SUSPICIOUS .action-icon { color: var(--suspicious); }
+    .action-strip.FAKE .action-icon { color: var(--fake); }
+    .action-title { font-size: 14.5px; font-weight: 800; letter-spacing: 0.02em; }
+    .action-sub { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">GG</div>
+        <div>
+          <h1>GateGuard AI — Fake ID Card Detector</h1>
+          <p>Runs locally on 5 layers: Forensics (ELA + DCT + Noise) • Face Detection • Cryptographic QR • OCR Cross-Check</p>
+        </div>
+      </div>
+      <div class="gate-stats">
+        <div class="stat-pill"><span class="dot g"></span>Genuine: <span id="cnt-genuine">0</span></div>
+        <div class="stat-pill"><span class="dot s"></span>Suspicious: <span id="cnt-suspicious">0</span></div>
+        <div class="stat-pill"><span class="dot f"></span>Fake: <span id="cnt-fake">0</span></div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Left Column: Input & Sample Cards -->
+    <div>
+      <div class="card">
+        <div class="section-title">1. Scan or Upload ID Card</div>
+        <select id="template-select" class="template-select" aria-label="ID Template">
+          <option value="auto">Auto-Detect Institution / Universal Mode</option>
+          <option value="apex_university">Apex University Campus ID</option>
+          <option value="exam_hall">National Exam Hall Pass</option>
+          <option value="tech_summit">TechSummit Event Pass</option>
+        </select>
+
+        <div id="dropzone" class="dropzone">
+          <strong>Drop ID photo or scan here</strong>
+          <span>Supports JPG, PNG, WEBP — tilted desk photos are auto-rectified</span>
+          <input type="file" id="file-input" accept="image/*" hidden />
+        </div>
+
+        <div class="action-row">
+          <button class="btn btn-primary" id="browse-btn" type="button">Choose Image</button>
+          <button class="btn" id="cam-toggle-btn" type="button">Webcam Gate Scan</button>
+        </div>
+
+        <div id="webcam-box" class="webcam-box">
+          <video id="webcam-video" autoplay playsinline></video>
+          <div class="action-row">
+            <button class="btn btn-primary" id="cam-capture-btn" type="button">Capture &amp; Verify</button>
+            <button class="btn" id="cam-stop-btn" type="button">Close Camera</button>
+          </div>
+          <canvas id="webcam-canvas" hidden></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>2. Instant Sample Test Suite</span>
+          <span style="font-size:11px;font-weight:500;">Click any card</span>
+        </div>
+        <div id="samples-grid" class="samples-grid"></div>
+      </div>
+    </div>
+
+    <!-- Right Column: Verdict & Forensic Evidence -->
+    <div>
+      <div class="card" id="result-card">
+        <div id="empty-state" class="empty-state">
+          <h2>Ready for Morning Gate Check-In</h2>
+          <p>Upload an ID card photo/scan, capture from webcam, or click any sample card on the left to inspect its authenticity, tamper heatmap, QR cryptographic seal, and OCR cross-check.</p>
+        </div>
+
+        <div id="loading-state" class="loading-overlay">
+          <div class="spinner"></div>
+          <strong>Running 5-Layer Verification Pipeline…</strong>
+          <p style="font-size:13px;color:var(--muted);margin-top:4px;">Perspective warp • ELA &amp; DCT blockiness • Face detection • Cryptographic QR • OCR match</p>
+        </div>
+
+        <div id="report-view" style="display:none;">
+          <div id="verdict-banner" class="verdict-banner GENUINE">
+            <div>
+              <div class="verdict-label">Gate Decision • <span id="res-filename">card.png</span></div>
+              <div class="verdict-word" id="res-verdict">GENUINE</div>
+              <div style="font-size:12.5px;color:var(--muted);margin-top:4px;" id="res-template">Matched Template</div>
+            </div>
+            <div class="verdict-meta">
+              <div class="kpi">
+                <div class="kpi-val" id="res-risk">0 / 100</div>
+                <div class="kpi-lbl">Risk Score</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-val" id="res-conf">98%</div>
+                <div class="kpi-lbl">Confidence</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-val" id="res-ms">420ms</div>
+                <div class="kpi-lbl">Scan Time</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="risk-bar-wrap">
+            <div class="risk-bar-track">
+              <div id="risk-bar-fill" class="risk-bar-fill"></div>
+            </div>
+            <div class="risk-labels">
+              <span>0–24: Genuine</span>
+              <span>25–54: Suspicious (Secondary Check)</span>
+              <span>55–100: Fake / Tampered</span>
+            </div>
+          </div>
+
+          <div id="action-strip" class="action-strip GENUINE">
+            <div class="action-icon" id="action-icon">✓</div>
+            <div>
+              <div class="action-title" id="action-title">ALLOW ENTRY</div>
+              <div class="action-sub" id="action-sub">All verification layers passed with no tamper signals.</div>
+            </div>
+          </div>
+
+          <div class="section-title">
+            <span>Clear Verification Reasons</span>
+            <label style="font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;cursor:pointer;">
+              <input type="checkbox" id="toggle-pass" checked /> Show passed checks
+            </label>
+          </div>
+          <div id="reasons-list" class="reasons-list"></div>
+
+          <div class="section-title">Forensic &amp; Data Evidence</div>
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="tab-annotated">Annotated Card</button>
+            <button class="tab-btn" data-tab="tab-ela">ELA Tamper Heatmap</button>
+            <button class="tab-btn" data-tab="tab-noise">Noise Residual Map</button>
+            <button class="tab-btn" data-tab="tab-data">QR &amp; OCR Cross-Check</button>
+            <button class="tab-btn" data-tab="tab-meta">Metadata &amp; Metrics</button>
+          </div>
+
+          <div id="tab-annotated" class="tab-pane active">
+            <img id="img-annotated" class="evidence-img" alt="Annotated ID Card" />
+            <p class="evidence-caption">Perspective-normalized card view highlighting detected Portrait Zone, Face Box, QR Cryptographic Region, Official Seal, Hologram Foil, and any flagged Tamper Hotspots.</p>
+          </div>
+
+          <div id="tab-ela" class="tab-pane">
+            <img id="img-ela" class="evidence-img" alt="ELA Heatmap" />
+            <p class="evidence-caption">Error Level Analysis (ELA): Bright orange/white regions indicate higher recompression differences relative to the card substrate — typical of pasted headshots or overwritten text fields.</p>
+          </div>
+
+          <div id="tab-noise" class="tab-pane">
+            <img id="img-noise" class="evidence-img" alt="Noise Residual Map" />
+            <p class="evidence-caption">High-Pass Laplacian Noise Map: Exposes sensor grain discontinuities, blurred-out erasures, or sharp cut-paste boundaries.</p>
+          </div>
+
+          <div id="tab-data" class="tab-pane">
+            <div class="data-grid">
+              <div>
+                <div class="section-title" style="margin-bottom:6px;">Decoded QR Payload</div>
+                <pre id="qr-json-box" class="code-box"></pre>
+              </div>
+              <div>
+                <div class="section-title" style="margin-bottom:6px;">Extracted OCR Text</div>
+                <pre id="ocr-text-box" class="code-box"></pre>
+              </div>
+            </div>
+          </div>
+
+          <div id="tab-meta" class="tab-pane">
+            <div class="section-title" style="margin-bottom:6px;">Forensic Signals</div>
+            <div id="metrics-grid" class="metrics-grid"></div>
+            <div class="section-title" style="margin-top:16px;margin-bottom:6px;">File &amp; EXIF Metadata</div>
+            <pre id="meta-json-box" class="code-box"></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="history-card" style="display:none;">
+        <div class="section-title">Session Check-In Log</div>
+        <div id="history-row" class="history-row"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const state = {
+      counts: { GENUINE: 0, SUSPICIOUS: 0, FAKE: 0 },
+      history: [],
+      lastReport: null,
+      stream: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    async function loadSamples() {
+      try {
+        const res = await fetch("/api/samples");
+        const data = await res.json();
+        const grid = $("samples-grid");
+        grid.innerHTML = "";
+        data.samples.forEach((s) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "sample-item";
+          btn.innerHTML = `
+            <img src="${s.url}" alt="${s.label}" />
+            <div>
+              <div class="sample-name">${s.label}<span class="badge ${s.expected}">${s.expected}</span></div>
+              <div class="sample-desc">${s.description}</div>
+            </div>
+          `;
+          btn.addEventListener("click", () => verifySample(s.filename));
+          grid.appendChild(btn);
+        });
+      } catch (err) {
+        console.error("Failed to load samples", err);
+      }
+    }
+
+    function setLoading(isLoading) {
+      $("empty-state").style.display = "none";
+      $("loading-state").classList.toggle("active", isLoading);
+      $("report-view").style.display = isLoading ? "none" : (state.lastReport ? "block" : "none");
+    }
+
+    async function verifyFile(file) {
+      setLoading(true);
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("template", $("template-select").value);
+        const res = await fetch("/api/verify", { method: "POST", body: fd });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || "Verification failed");
+        }
+        const report = await res.json();
+        recordAndRender(report);
+      } catch (err) {
+        alert("Scan error: " + err.message);
+        setLoading(false);
+      }
+    }
+
+    async function verifySample(filename) {
+      setLoading(true);
+      try {
+        const tpl = encodeURIComponent($("template-select").value);
+        const res = await fetch(`/api/verify-sample/${encodeURIComponent(filename)}?template=${tpl}`, {
+          method: "POST",
+        });
+        if (!res.ok) throw new Error("Sample verification failed");
+        const report = await res.json();
+        recordAndRender(report);
+      } catch (err) {
+        alert("Scan error: " + err.message);
+        setLoading(false);
+      }
+    }
+
+    function recordAndRender(report) {
+      state.lastReport = report;
+      if (state.counts[report.verdict] !== undefined) {
+        state.counts[report.verdict] += 1;
+      }
+      $("cnt-genuine").textContent = state.counts.GENUINE;
+      $("cnt-suspicious").textContent = state.counts.SUSPICIOUS;
+      $("cnt-fake").textContent = state.counts.FAKE;
+
+      state.history.unshift(report);
+      if (state.history.length > 10) state.history.pop();
+      renderHistory();
+      renderReport(report);
+    }
+
+    function renderHistory() {
+      const card = $("history-card");
+      const row = $("history-row");
+      card.style.display = state.history.length ? "block" : "none";
+      row.innerHTML = "";
+      state.history.forEach((item) => {
+        const pill = document.createElement("button");
+        pill.type = "button";
+        pill.className = "history-pill";
+        pill.innerHTML = `<span>${item.filename}</span><span class="badge ${item.verdict}">${item.verdict} (${item.risk_score})</span>`;
+        pill.addEventListener("click", () => renderReport(item));
+        row.appendChild(pill);
+      });
+    }
+
+    function renderAction(report) {
+      const criticals = report.reasons.filter((r) => r.severity === "critical").length;
+      const warnings = report.reasons.filter((r) => r.severity === "warning").length;
+      const passed = report.reasons.filter((r) => r.severity === "pass").length;
+
+      const copy = {
+        GENUINE: {
+          icon: "✓",
+          title: "ALLOW ENTRY",
+          sub: `${passed} checks passed, no critical tamper signals. Log the credential and wave the holder through.`,
+        },
+        SUSPICIOUS: {
+          icon: "!",
+          title: "HOLD FOR SECONDARY CHECK",
+          sub: `${warnings} warning${warnings === 1 ? "" : "s"} and ${criticals} critical signal${criticals === 1 ? "" : "s"} — re-scan on a flat surface and compare the holder's face to the portrait.`,
+        },
+        FAKE: {
+          icon: "✕",
+          title: "DENY ENTRY & ESCALATE",
+          sub: `${criticals} critical tamper signal${criticals === 1 ? "" : "s"} detected — retain the card and notify the security supervisor.`,
+        },
+      }[report.verdict];
+
+      $("action-strip").className = `action-strip ${report.verdict}`;
+      $("action-icon").textContent = copy.icon;
+      $("action-title").textContent = copy.title;
+      $("action-sub").textContent = copy.sub;
+    }
+
+    function renderReasons(reasons) {
+      const showPass = $("toggle-pass").checked;
+      const list = $("reasons-list");
+      list.innerHTML = "";
+      reasons
+        .filter((r) => showPass || r.severity !== "pass")
+        .forEach((r) => {
+          const el = document.createElement("div");
+          el.className = `reason-item ${r.severity}`;
+          el.innerHTML = `
+            <span class="sev-tag ${r.severity}">${r.severity}</span>
+            <div>
+              <div class="reason-title">${escapeHtml(r.title)}<span class="reason-cat">• ${escapeHtml(r.category)}</span></div>
+              <div class="reason-detail">${escapeHtml(r.detail)}</div>
+            </div>
+          `;
+          list.appendChild(el);
+        });
+    }
+
+    function renderReport(report) {
+      state.lastReport = report;
+      setLoading(false);
+      $("report-view").style.display = "block";
+
+      const banner = $("verdict-banner");
+      banner.className = `verdict-banner ${report.verdict}`;
+      $("res-filename").textContent = report.filename || "Uploaded ID";
+      $("res-verdict").textContent = report.verdict;
+      $("res-template").textContent = `Profile: ${report.template_name}`;
+      $("res-risk").textContent = `${report.risk_score} / 100`;
+      $("res-conf").textContent = `${report.confidence}%`;
+      $("res-ms").textContent = `${report.processing_ms}ms`;
+
+      const fill = $("risk-bar-fill");
+      fill.style.width = `${Math.max(4, report.risk_score)}%`;
+      fill.style.background =
+        report.verdict === "GENUINE"
+          ? "var(--genuine)"
+          : report.verdict === "SUSPICIOUS"
+          ? "var(--suspicious)"
+          : "var(--fake)";
+
+      renderReasons(report.reasons);
+      renderAction(report);
+
+      $("img-annotated").src = report.visual_evidence.annotated_card || "";
+      $("img-ela").src = report.visual_evidence.ela_heatmap || "";
+      $("img-noise").src = report.visual_evidence.noise_map || "";
+
+      const qrInfo = report.extracted_data.qr_parsed
+        ? JSON.stringify(report.extracted_data.qr_parsed, null, 2)
+        : report.extracted_data.qr_raw || "No QR code decoded from card.";
+      $("qr-json-box").textContent = qrInfo;
+
+      const ocrLines = report.extracted_data.ocr_lines || [];
+      $("ocr-text-box").textContent = ocrLines.length
+        ? ocrLines.join("\n")
+        : report.extracted_data.ocr_text || "No readable OCR text detected.";
+
+      const mGrid = $("metrics-grid");
+      mGrid.innerHTML = "";
+      Object.entries(report.metrics || {}).forEach(([k, v]) => {
+        const chip = document.createElement("div");
+        chip.className = "metric-chip";
+        chip.innerHTML = `<div class="m-k">${escapeHtml(k)}</div><div class="m-v">${escapeHtml(String(v))}</div>`;
+        mGrid.appendChild(chip);
+      });
+
+      $("meta-json-box").textContent = JSON.stringify(
+        {
+          software_flags: report.extracted_data.software_flags,
+          metadata: report.extracted_data.metadata,
+        },
+        null,
+        2
+      );
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Event wiring
+    $("browse-btn").addEventListener("click", () => $("file-input").click());
+    $("dropzone").addEventListener("click", () => $("file-input").click());
+    $("file-input").addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) verifyFile(e.target.files[0]);
+      e.target.value = "";
+    });
+
+    const dz = $("dropzone");
+    dz.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dz.classList.add("dragover");
+    });
+    dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+    dz.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dz.classList.remove("dragover");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) verifyFile(e.dataTransfer.files[0]);
+    });
+
+    $("toggle-pass").addEventListener("change", () => {
+      if (state.lastReport) renderReasons(state.lastReport.reasons);
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        $(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    // Webcam scan
+    async function stopCamera() {
+      if (state.stream) {
+        state.stream.getTracks().forEach((t) => t.stop());
+        state.stream = null;
+      }
+      $("webcam-box").classList.remove("active");
+    }
+
+    $("cam-toggle-btn").addEventListener("click", async () => {
+      if ($("webcam-box").classList.contains("active")) {
+        await stopCamera();
+        return;
+      }
+      try {
+        state.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        $("webcam-video").srcObject = state.stream;
+        $("webcam-box").classList.add("active");
+      } catch (err) {
+        alert("Camera access unavailable: " + err.message);
+      }
+    });
+
+    $("cam-stop-btn").addEventListener("click", stopCamera);
+
+    $("cam-capture-btn").addEventListener("click", () => {
+      const video = $("webcam-video");
+      const canvas = $("webcam-canvas");
+      canvas.width = video.videoWidth || 1280;
+      canvas.height = video.videoHeight || 720;
+      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => {
+        if (blob) {
+          const file = new File([blob], "webcam_gate_capture.jpg", { type: "image/jpeg" });
+          verifyFile(file);
+        }
+      }, "image/jpeg", 0.92);
+    });
+
+    loadSamples();
+  </script>
+</body>
+</html>
+
