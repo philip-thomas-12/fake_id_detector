@@ -68,6 +68,21 @@ verdict.
 6 / 6 as expected, plus a blank non-ID image is correctly rejected as SUSPICIOUS/FAKE.
 `python sample_generator.py` regenerates the whole set, so the demo never depends on committed files.
 
+## Screenshots
+
+**Verdict screen** — a photo-swap forgery at the gate: risk 62/100, decision **FAKE**, the guard
+action, and the itemized reasons (one critical DCT blockiness mismatch in the portrait window).
+
+<img src="docs/screenshots/verdict-fake.png" alt="GateGuard verdict screen: FAKE, 62/100 risk, DENY ENTRY and ESCALATE, with verification reasons" width="900">
+
+**Tamper heatmap** — the same card's Error Level Analysis map. The brighter portrait rectangle is the
+pasted headshot, whose compression history does not match the rest of the card.
+
+<img src="docs/screenshots/tamper-ela-heatmap.png" alt="ELA tamper heatmap with the swapped portrait region glowing brighter than the card body" width="900">
+
+Both captured from the running app on `samples/03_fake_photo_swap.jpg`; the other tabs show the
+annotated evidence boxes, the noise residual, the decoded QR payload vs. OCR text, and raw metrics.
+
 ## Demo script for judges
 
 - **01** — everything passes; watch the all-green reason list.
